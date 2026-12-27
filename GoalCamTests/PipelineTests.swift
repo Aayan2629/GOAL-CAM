@@ -69,6 +69,11 @@ import XCTest
         XCTAssertEqual(m.camera(1).height, 2.2, accuracy: 0.01)
     }
 
+    func testClipDropsWhatCameBeforeABreak() {
+        let run = Recorder.unbroken([.init(file: "3", start: 40, end: 50), .init(file: "1", start: 0, end: 10), .init(file: "2", start: 30, end: 40)])
+        XCTAssertEqual(run.map(\.file), ["2", "3"])
+    }
+
     func testCountIgnoresPeopleOffThePitch() {
         let f = PositionFrame(time: 0, people: [.init(id: 1, x: 5, y: 5), .init(id: 2, x: -1, y: 5), .init(id: 3, x: 5, y: 21)])
         XCTAssertEqual(f.count, 1)

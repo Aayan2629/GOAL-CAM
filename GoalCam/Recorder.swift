@@ -164,8 +164,18 @@ final class Recorder {
         return try await Self.join(found, folder: Files.recording(matchID), from: from, to: to)
     }
 
+    /// If filming stopped partway, keeps only what came after, so times in the clip stay true.
+    static func unbroken(_ pieces: [Piece]) -> [Piece] {
+        var run: [Piece] = []
+        for p in pieces.sorted(by: { $0.start < $1.start }) {
+            if let last = run.last, p.start - last.end > 0.2 { run = [] }
+            run.append(p)
+        }
+        return run
+    }
+
     static func join(_ pieces: [Piece], folder: URL, from: Double, to: Double) async throws -> (url: URL, start: Double, duration: Double) {
-        let parts = pieces.filter { $0.end > from && $0.start < to }
+        let parts = unbroken(pieces.filter { $0.end > from && $0.start < to })
         guard let first = parts.first else { throw Failure(errorDescription: "This phone wasn't filming then.") }
         let movie = AVMutableComposition()
         guard let video = movie.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),

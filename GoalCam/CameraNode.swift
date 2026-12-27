@@ -41,6 +41,10 @@ import UIKit
     private var trackerBox = TrackerBox()
     private var trackingOn = false
     @Published private(set) var seesGoal: Bool?
+    /// Why tracking isn't working, from the tracker.
+    @Published private(set) var trackingNote: String?
+    @Published private(set) var wide = false
+    private var tracker: MatchTracker?
 
     init(source: FrameSource, name: String, id: String, practicePort: NWEndpoint.Port? = nil, pieceLength: Double = 10) {
         self.source = source
@@ -161,13 +165,16 @@ import UIKit
             connection = .connected
             gameName = name
             let moved = spot != self.spot || pitch != self.pitch || tracking != trackingOn
-            if spot != self.spot, self.spot != 0 { points = [] }
+            let newSpot = spot != self.spot
+            if newSpot, self.spot != 0 { points = [] }
             self.spot = spot; self.pitch = pitch; trackingOn = tracking
             if filming, matchID != id { stopFilming() }
             matchID = id
             self.phase = phase
             if phase == .playing, !filming { startFilming() }
             if phase != .playing, filming { stopFilming() }
+            // The normal lens is too narrow to see the ball land in the net.
+            if newSpot, !filming { use(wide: spot <= 2) }
             if moved { resetTracker() }
         case .wantClip(let goal, let from, let to): sendClip(goal, from, to)
         case .removed:
@@ -179,6 +186,7 @@ import UIKit
     }
 
     private func tick() {
+        if trackingNote != tracker?.problem { trackingNote = tracker?.problem }
         if let link {
             link.send(.ping(sent: localNow()))
             link.send(.status(status()))
@@ -197,6 +205,8 @@ import UIKit
 
     private func startFilming() {
         guard let recordingID else { return }
+        // The phone may have been turned over since tracking was set up.
+        trackerBox.set(tracker, upsideDown: source.rotation == 180)
         recorder.start(matchID: recordingID, rotation: source.rotation)
         source.hold(true)
         filming = true
@@ -220,8 +230,18 @@ import UIKit
 
     // MARK: Tracking
 
+    func use(wide: Bool) {
+        guard let camera, CameraSource.hasWide, wide != self.wide, !filming else { return }
+        self.wide = wide
+        points = []
+        camera.use(wide: wide) { [weak self] in Task { @MainActor in self?.resetTracker() } }
+    }
+
     private func resetTracker() {
-        trackerBox.set(trackingOn && spot > 0 ? Tracking.make(spot: spot, pitch: pitch, points: points, fieldOfView: source.fieldOfView) : nil, upsideDown: source.rotation == 180)
+        tracker = trackingOn && spot > 0 ? Tracking.make(spot: spot, pitch: pitch, points: points, fieldOfView: source.fieldOfView) : nil
+        seesGoal = nil
+        trackingNote = nil
+        trackerBox.set(tracker, upsideDown: source.rotation == 180)
     }
 
     private func report(_ out: TrackerOutput) {
@@ -239,7 +259,7 @@ extension Files {
 /// Feeds the tracker every picture, skipping any that arrive while it's busy. A shot covers the last metres in a tenth of a second.
 final class TrackerBox {
     var onOutput: ((TrackerOutput) -> Void)?
-    private let queue = DispatchQueue(label: "goalcam.tracking", qos: .utility)
+    private let queue = DispatchQueue(label: "goalcam.tracking", qos: .userInitiated)
     private let lock = NSLock()
     private var tracker: MatchTracker?
     private var upsideDown = false
@@ -268,7 +288,9 @@ final class TrackerBox {
 
 /// The one place the tracking code is plugged in.
 enum Tracking {
-    static let available = false
-    static func make(spot: Int, pitch: PitchMap, points: [PitchPoint], fieldOfView: Double?) -> MatchTracker? { nil }
-    static func merger() -> PositionMerging { BestViewMerger() }
+    static let available = true
+    static func make(spot: Int, pitch: PitchMap, points: [PitchPoint], fieldOfView: Double?) -> MatchTracker? {
+        LiveMatchTracker(spot: spot, pitch: pitch, points: points, fieldOfView: fieldOfView)
+    }
+    static func merger() -> PositionMerging { PeopleMerger() }
 }

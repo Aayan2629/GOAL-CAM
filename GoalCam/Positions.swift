@@ -127,6 +127,8 @@ struct TrackerOutput {
 /// Runs on each camera phone. Called one frame at a time on a background queue;
 /// frames that arrive while it is busy are skipped.
 protocol MatchTracker: AnyObject {
+    /// Why tracking isn't working, in words for the screen.
+    var problem: String? { get }
     /// `upsideDown` means the picture must be turned 180 degrees to be upright.
     func process(_ picture: CVPixelBuffer, upsideDown: Bool, time: Double) -> TrackerOutput
 }

@@ -5,7 +5,6 @@ struct CameraView: View {
     @StateObject var node: CameraNode
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
-    @State private var wide = false
     @State private var dark = false
     @State private var touched = Date.now
     @State private var leaving = false
@@ -19,6 +18,7 @@ struct CameraView: View {
             if let camera = node.camera { Preview(source: camera).ignoresSafeArea() }
             if marking {
                 MarkView(landmarks: node.pitch.landmarks(node.spot), points: node.points) { node.points = $0 ?? node.points; marking = false }
+                    .environment(\.colorScheme, .dark)
             } else {
                 controls.environment(\.colorScheme, .dark)
             }
@@ -61,8 +61,9 @@ struct CameraView: View {
             Spacer()
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 8) {
-                    if !node.filming, node.connection == .connected, node.spot < 3 || node.seesGoal == false {
-                        Pill(title: node.seesGoal == false ? "Can't see the whole goal" : "Fit the whole goal in the picture", icon: "viewfinder")
+                    if !node.filming, node.connection == .connected, node.spot < 3 || node.trackingNote != nil {
+                        Pill(title: node.points.isEmpty && node.spot < 3 ? "Fit the whole goal and the floor inside it, then mark the pitch"
+                             : node.trackingNote ?? "Ready to spot goals", icon: "viewfinder")
                     }
                     if let p = node.problem { Pill(title: p, icon: "exclamationmark.triangle") }
                     if node.connection == .connected { Pill(title: status, icon: node.filming ? "record.circle" : "checkmark", tint: node.filming ? .goalArea : .person) }
@@ -73,9 +74,9 @@ struct CameraView: View {
                     if Tracking.available, node.connection == .connected {
                         Button { marking = true } label: { Pill(title: node.points.isEmpty ? "Mark the pitch" : "Pitch marked", icon: "scope") }
                     }
-                    if CameraSource.hasWide, let camera = node.camera {
-                        Button { wide.toggle(); camera.use(wide: wide); node.points = [] } label: { Pill(title: wide ? "0.5×" : "1×") }
-                            .accessibilityLabel(wide ? "Wide view" : "Normal view")
+                    if CameraSource.hasWide, node.camera != nil {
+                        Button { node.use(wide: !node.wide) } label: { Pill(title: node.wide ? "0.5×" : "1×") }
+                            .accessibilityLabel(node.wide ? "Wide view" : "Normal view")
                     }
                 }
             }

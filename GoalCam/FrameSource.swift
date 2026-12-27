@@ -55,8 +55,11 @@ final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataOutputSampleB
     /// Phones are mounted sideways, but either way up.
     func setRotation(_ angle: CGFloat) { rotation = abs(angle - 180) < 45 ? 180 : 0 }
 
-    func use(wide: Bool) {
+    private var wide = false
+    func use(wide: Bool, done: @escaping () -> Void) {
         control.async {
+            self.wide = wide
+            defer { done() }
             guard self.configured else { return }
             self.session.beginConfiguration()
             self.setCamera(wide: wide)
@@ -67,7 +70,7 @@ final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataOutputSampleB
     private func configure(mic: Bool) {
         session.beginConfiguration()
         session.sessionPreset = .inputPriority
-        guard setCamera(wide: false), session.canAddOutput(video) else {
+        guard setCamera(wide: wide), session.canAddOutput(video) else {
             session.commitConfiguration()
             onProblem?("The camera couldn't start.")
             return
@@ -127,7 +130,7 @@ final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataOutputSampleB
         // Look past the net rather than at it.
         if device.isAutoFocusRangeRestrictionSupported { device.autoFocusRangeRestriction = .far }
         device.unlockForConfiguration()
-        fieldOfView = Double(format.videoFieldOfView)
+        fieldOfView = Double(device.isGeometricDistortionCorrectionEnabled ? format.geometricDistortionCorrectedVideoFieldOfView : format.videoFieldOfView)
         if let c = video.connection(with: .video), c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .off }
         return true
     }

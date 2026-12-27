@@ -6,6 +6,8 @@ struct BallSpot: Equatable {
     var diameter: Double
     /// Long side over short side. 1 is a circle, and a fast ball smears longer.
     var stretch: Double
+    /// Average brightness, 0 to 255. Helps tell the ball from a head or a shirt.
+    var shade: Double
 }
 
 /// Finds small round moving things by comparing each frame with a remembered picture of the empty scene.
@@ -26,6 +28,7 @@ final class BallFinder {
     private var small: [UInt8]
     private var mask: [UInt8]
     private var grown: [UInt8]
+    private var cleaned: [UInt8]
     private var stack: [Int32] = []
     private var frames = 0
     private var noise = 3.0
@@ -41,6 +44,7 @@ final class BallFinder {
         small = .init(repeating: 0, count: w * h)
         mask = small
         grown = small
+        cleaned = small
         self.minDiameter = minDiameter
         self.maxDiameter = maxDiameter
     }
@@ -56,7 +60,13 @@ final class BallFinder {
         followExposure()
         compare()
         close()
-        return blobs()
+        // A shaking net draws moving lines across a ball lying in it. Once anything thin is rubbed out, a big
+        // enough ball stands clear. Small far-off balls would be rubbed out too, so look both ways.
+        clear()
+        let clean = blobs(&cleaned, atLeast: 12)
+        return clean + blobs(&mask, atLeast: 0).filter { s in
+            !clean.contains { hypot($0.centre.x - s.centre.x, $0.centre.y - s.centre.y) < $0.diameter / 2 }
+        }
     }
 
     private func shrink(_ luma: UnsafePointer<UInt8>, _ rowBytes: Int) {
@@ -133,41 +143,51 @@ final class BallFinder {
 
     /// Fills the thin gaps that net cords cut through a ball.
     private func close() {
-        let w = w, h = h
-        func pass(_ from: [UInt8], _ to: inout [UInt8], grow: Bool) {
-            from.withUnsafeBufferPointer { a in
-                to.withUnsafeMutableBufferPointer { o in
-                    for i in 0..<w { o[i] = 0; o[(h - 1) * w + i] = 0 }
-                    for y in 1..<(h - 1) {
-                        o[y * w] = 0; o[y * w + w - 1] = 0
-                        for x in 1..<(w - 1) {
-                            let i = y * w + x
-                            o[i] = grow ? a[i] | a[i - 1] | a[i + 1] | a[i - w] | a[i + w]
-                                        : a[i] & a[i - 1] & a[i + 1] & a[i - w] & a[i + w]
-                        }
-                    }
-                }
-            }
-        }
         pass(mask, &grown, grow: true)
         pass(grown, &mask, grow: false)
     }
 
-    private func blobs() -> [BallSpot] {
+    /// Rubs out anything thinner than about five pixels.
+    private func clear() {
+        pass(mask, &grown, grow: false)
+        pass(grown, &cleaned, grow: false)
+        pass(cleaned, &grown, grow: true)
+        pass(grown, &cleaned, grow: true)
+    }
+
+    private func pass(_ from: [UInt8], _ to: inout [UInt8], grow: Bool) {
+        let w = w, h = h
+        from.withUnsafeBufferPointer { a in
+            to.withUnsafeMutableBufferPointer { o in
+                for i in 0..<w { o[i] = 0; o[(h - 1) * w + i] = 0 }
+                for y in 1..<(h - 1) {
+                    o[y * w] = 0; o[y * w + w - 1] = 0
+                    for x in 1..<(w - 1) {
+                        let i = y * w + x
+                        o[i] = grow ? a[i] | a[i - 1] | a[i + 1] | a[i - w] | a[i + w]
+                                    : a[i] & a[i - 1] & a[i + 1] & a[i - w] & a[i + w]
+                    }
+                }
+            }
+        }
+    }
+
+    /// `atLeast` is the smallest diameter to report, in worked pixels.
+    private func blobs(_ mask: inout [UInt8], atLeast: Double) -> [BallSpot] {
         var found: [BallSpot] = []
         let w = w, h = h
-        let minD = minDiameter / Double(step), maxD = maxDiameter / Double(step)
+        let minD = max(atLeast, minDiameter / Double(step)), maxD = maxDiameter / Double(step)
         let maxArea = Int(maxD * maxD * 6)
         mask.withUnsafeMutableBufferPointer { m in
             for start in 0..<(w * h) where m[start] == 1 {
                 stack.removeAll(keepingCapacity: true)
                 stack.append(Int32(start))
                 m[start] = 2
-                var n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0
+                var n = 0, light = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0
                 var x0 = w, x1 = 0, y0 = h, y1 = 0
                 while let top = stack.popLast() {
                     let i = Int(top), x = i % w, y = i / w
-                    n += 1; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y
+                    n += 1; light += Int(small[i]); sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y
                     x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
                     if x > 0, m[i - 1] == 1 { m[i - 1] = 2; stack.append(top - 1) }
                     if x < w - 1, m[i + 1] == 1 { m[i + 1] = 2; stack.append(top + 1) }
@@ -188,7 +208,7 @@ final class BallFinder {
                 guard diameter >= minD, diameter <= maxD, aspect < 7, fill > 0.8 else { continue }
                 let s = Double(step)
                 found.append(.init(centre: Vec2(Double(region.x) + (mx + 0.5) * s, Double(region.y) + (my + 0.5) * s),
-                                   diameter: diameter * s, stretch: aspect))
+                                   diameter: diameter * s, stretch: aspect, shade: Double(light) / c))
             }
         }
         return found

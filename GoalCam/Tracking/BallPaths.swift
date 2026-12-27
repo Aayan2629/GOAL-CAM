@@ -2,9 +2,10 @@ import Foundation
 
 /// Links ball-shaped spots from frame to frame into paths.
 struct BallPaths {
-    struct Sighting { var time: Double; var pixel: Vec2; var diameter: Double; var place: Vec3; var stretch: Double }
-    struct Path { var sightings: [Sighting]; var velocity: Vec2 }
+    struct Sighting { var time: Double; var pixel: Vec2; var diameter: Double; var place: Vec3; var stretch: Double; var shade: Double }
+    struct Path { var id: Int; var sightings: [Sighting]; var velocity: Vec2 }
 
+    private var nextID = 0
     private(set) var paths: [Path] = []
     let ballDiameter: Double
 
@@ -23,14 +24,15 @@ struct BallPaths {
                 : last.diameter * 1.5 + speed * dt
             let options = free.indices.filter {
                 let ratio = free[$0].diameter / last.diameter
-                return ratio > 0.6 && ratio < 1.7 && gap(free[$0].centre, guess) < reach
+                return ratio > 0.6 && ratio < 1.7 && abs(free[$0].shade - last.shade) < 60 && gap(free[$0].centre, guess) < reach
             }
             guard let pick = options.min(by: { gap(free[$0].centre, guess) < gap(free[$1].centre, guess) }) else { continue }
             let s = free.remove(at: pick)
             paths[i].velocity = Vec2((s.centre.x - last.pixel.x) / dt, (s.centre.y - last.pixel.y) / dt)
-            paths[i].sightings.append(Sighting(time: time, pixel: s.centre, diameter: s.diameter, place: place(s), stretch: s.stretch))
+            paths[i].sightings.append(Sighting(time: time, pixel: s.centre, diameter: s.diameter, place: place(s), stretch: s.stretch, shade: s.shade))
         }
-        paths += free.map { Path(sightings: [Sighting(time: time, pixel: $0.centre, diameter: $0.diameter, place: place($0), stretch: $0.stretch)], velocity: Vec2(0, 0)) }
+        paths += free.enumerated().map { n, s in Path(id: nextID + n, sightings: [Sighting(time: time, pixel: s.centre, diameter: s.diameter, place: place(s), stretch: s.stretch, shade: s.shade)], velocity: Vec2(0, 0)) }
+        nextID += free.count
         for i in paths.indices { paths[i].sightings.removeAll { time - $0.time > 3 } }
         paths.removeAll { $0.sightings.isEmpty || time - $0.sightings.last!.time > 0.4 }
     }

@@ -5,10 +5,9 @@ import XCTest
 /// Drawn shots, passed through the app as real camera pictures.
 final class TrackingTests: XCTestCase {
     func testShotsUprightAndUpsideDown() throws {
-        var slowest = 0.0, total = 0.0, frames = 0
+        var slowest = 0.0, total = 0.0, frames = 0, hard = 0, hardCaught = 0
         for turned in [false, true] {
-            // Hard shots are left out: on 27 December the tracker caught only about two in three of them.
-            for (shot, seed) in [(Shot.placed, 2), (.tapIn, 3), (.wide, 4), (.over, 5), (.saved, 6), (.noBall, 7)] {
+            for (shot, seed) in [(Shot.hard, 1), (.hard, 2), (.hard, 3), (.hard, 4), (.hard, 5), (.hard, 6), (.placed, 2), (.tapIn, 3), (.wide, 4), (.over, 5), (.saved, 6), (.noBall, 7)] {
                 let scene = try GoalCam_Scene(shot, seed: seed)
                 let tracker = LiveMatchTracker(spot: 1, pitch: PitchMap(), points: points(scene), fieldOfView: 104)
                 var goals: [GoalEvent] = [], luma = [UInt8](repeating: 0, count: scene.w * scene.h), dice = Dice(seed + 5)
@@ -24,10 +23,18 @@ final class TrackingTests: XCTestCase {
                     if let g = out.goal { goals.append(g) }
                 }
                 let name = "\(shot) \(turned ? "upside down" : "upright")"
-                XCTAssertEqual(goals.count, scene.crossing == nil ? 0 : 1, name)
-                if let g = goals.first, let c = scene.crossing { XCTAssertEqual(g.time, c, accuracy: 2.5, name); XCTAssertEqual(g.side, .a) }
+                if shot == .hard {
+                    // Some hard shots are missed. They must never count twice.
+                    XCTAssertLessThanOrEqual(goals.count, 1, name)
+                    hard += 1; hardCaught += goals.count
+                } else {
+                    XCTAssertEqual(goals.count, scene.crossing == nil ? 0 : 1, name)
+                }
+                if let g = goals.first, let c = scene.crossing { XCTAssertEqual(g.time, c, accuracy: 1, name); XCTAssertEqual(g.side, .a) }
             }
         }
+        print("HARD caught \(hardCaught) of \(hard)")
+        XCTAssertGreaterThanOrEqual(hardCaught * 2, hard)
         print("SPEED average \(Int(total / Double(frames) * 1e6)) us, slowest \(Int(slowest * 1e6)) us a frame")
     }
 

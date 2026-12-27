@@ -19,3 +19,12 @@ In the simulator, the camera is replaced by a drawn pitch, so the whole app can 
 
 - [Positions, scan and goal events](docs/position-format.md)
 - [Saved matches](docs/match-format.md)
+
+## What else is here
+
+- [PLAN.md](PLAN.md): the plan, as first written on 27 December 2026
+- [tracking](tracking/README.md): tests for the code that follows people and spots goals
+- [clips](clips/README.md): the Mac tool that turns match videos into goal clips and a reel
+- [fence-clips](fence-clips/README.md): 3D-printable phone holders for the fence, not printed or tested yet
+
+Match videos never go in this repository, because they show people's faces.

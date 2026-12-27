@@ -1,0 +1,3 @@
+RF-DETR Small, by Roboflow, exported to ONNX without changes to its weights.
+https://github.com/roboflow/rf-detr
+Licensed under the Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

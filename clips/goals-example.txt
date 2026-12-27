@@ -1,0 +1,7 @@
+# Start a stopwatch at the clap. Write one line per goal: stopwatch time, which goal, and a name if you like.
+# A is the goal beside camera 1. B is the goal beside camera 2. It means where the ball went in, not which team.
+# Lines that start with # are ignored. Delete the three goals below and add yours.
+
+2:14 A Sam
+9:40 B
+17:05 A Long shot

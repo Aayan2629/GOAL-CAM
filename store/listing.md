@@ -11,6 +11,7 @@ Copy each part into App Store Connect.
 | Main language | English (Australia) |
 | Category | Sports. Second: Photo & Video |
 | Price | Free |
+| Countries | Australia only |
 | Version | 1.0 |
 | Copyright | 2026 Muhammad Aayan |
 | Privacy policy | https://github.com/Aayan2629/GOAL-CAM/blob/claude/first-app/PRIVACY.md |

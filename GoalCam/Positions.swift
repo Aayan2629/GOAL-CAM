@@ -1,0 +1,178 @@
+import Foundation
+import CoreVideo
+
+/// Where everyone is at one moment. See docs/position-format.md.
+struct PositionFrame: Codable, Equatable {
+    struct Person: Codable, Equatable, Identifiable {
+        /// Stays the same while this person is being followed. It isn't an identity.
+        var id: Int
+        /// Metres from goal A's end, 0 to pitch length.
+        var x: Double
+        /// Metres from sideline 1, 0 to pitch width.
+        var y: Double
+        var confidence: Double = 1
+        var team: String?
+    }
+    struct Ball: Codable, Equatable {
+        var x: Double
+        var y: Double
+        var confidence: Double = 1
+    }
+    var version = 1
+    /// Controller clock, seconds.
+    var time: Double
+    /// Camera spot 1 to 6, or 0 once the cameras' views are merged.
+    var source: Int = 0
+    var pitchLength = 40.0
+    var pitchWidth = 20.0
+    var people: [Person]
+    /// Nil when the ball can't be seen.
+    var ball: Ball?
+
+    var count: Int {
+        people.filter { (0...pitchLength).contains($0.x) && (0...pitchWidth).contains($0.y) }.count
+    }
+}
+
+/// The pitch as measured by the scan, or the standard futsal size if nobody scanned.
+struct PitchMap: Codable, Equatable {
+    struct Camera: Codable, Equatable {
+        var x: Double
+        var y: Double
+        /// Metres above the floor.
+        var height: Double
+    }
+    var length = 40.0
+    var width = 20.0
+    var goalWidth = 3.0
+    var scanned = false
+    /// Measured camera places, by spot.
+    var cameras: [Int: Camera] = [:]
+
+    /// Where a camera sits, measured or assumed.
+    func camera(_ spot: Int) -> Camera {
+        if let c = cameras[spot] { return c }
+        switch spot {
+        case 1: return .init(x: 0, y: width / 2, height: 2.5)
+        case 2: return .init(x: length, y: width / 2, height: 2.5)
+        case 3: return .init(x: length * 0.25, y: 0, height: 2.5)
+        case 4: return .init(x: length * 0.75, y: width, height: 2.5)
+        case 5: return .init(x: length * 0.75, y: 0, height: 2.5)
+        default: return .init(x: length * 0.25, y: width, height: 2.5)
+        }
+    }
+
+    /// Four floor points this camera should be able to see. No three are in a line.
+    func landmarks(_ spot: Int) -> [(name: String, x: Double, y: Double)] {
+        let l = length, w = width, half = l / 2, post = goalWidth / 2
+        switch spot {
+        case 1: return [("Halfway line, left end", half, 0), ("Halfway line, right end", half, w),
+                        ("Far right corner", l, w), ("Far left corner", l, 0)]
+        case 2: return [("Halfway line, left end", half, w), ("Halfway line, right end", half, 0),
+                        ("Far right corner", 0, 0), ("Far left corner", 0, w)]
+        case 3: return [("Far corner, goal A", 0, w), ("Near post, goal A", 0, w / 2 - post),
+                        ("Centre spot", half, w / 2), ("Halfway line, far end", half, w)]
+        case 5: return [("Far corner, goal B", l, w), ("Near post, goal B", l, w / 2 - post),
+                        ("Centre spot", half, w / 2), ("Halfway line, far end", half, w)]
+        case 4: return [("Far corner, goal B", l, 0), ("Near post, goal B", l, w / 2 + post),
+                        ("Centre spot", half, w / 2), ("Halfway line, far end", half, 0)]
+        default: return [("Far corner, goal A", 0, 0), ("Near post, goal A", 0, w / 2 + post),
+                         ("Centre spot", half, w / 2), ("Halfway line, far end", half, 0)]
+        }
+    }
+}
+
+/// A goal seen by tracking.
+struct GoalEvent: Codable, Equatable {
+    /// The goal the ball went into: A is the left end.
+    var side: Side
+    /// Seconds on the clock the tracker was given.
+    var time: Double
+    var confidence: Double
+}
+
+/// One floor point matched between the camera picture and the pitch.
+struct PitchPoint: Codable, Equatable {
+    /// 0 to 1 across the upright picture, from its top left.
+    var u: Double
+    var v: Double
+    /// Metres on the pitch.
+    var x: Double
+    var y: Double
+}
+
+struct TrackerOutput {
+    var positions: PositionFrame?
+    var goal: GoalEvent?
+}
+
+/// Runs on each camera phone. Called one frame at a time on a background queue;
+/// frames that arrive while it is busy are skipped.
+protocol MatchTracker: AnyObject {
+    /// `upsideDown` means the picture must be turned 180 degrees to be upright.
+    func process(_ picture: CVPixelBuffer, upsideDown: Bool, time: Double) -> TrackerOutput
+}
+
+/// Turns the newest frame from each camera into one picture. The tracking work supplies the real one.
+protocol PositionMerging {
+    func merge(_ latest: [PositionFrame], at time: Double) -> PositionFrame?
+}
+
+/// Stand-in: trusts whichever camera sees the most people, so nobody is counted twice.
+struct BestViewMerger: PositionMerging {
+    func merge(_ latest: [PositionFrame], at time: Double) -> PositionFrame? {
+        guard var best = latest.max(by: { $0.count < $1.count }) else { return nil }
+        best.ball = latest.compactMap(\.ball).max { $0.confidence < $1.confidence }
+        best.source = 0
+        best.time = time
+        return best
+    }
+}
+
+@MainActor final class PositionStore: ObservableObject {
+    @Published private(set) var frame: PositionFrame?
+    @Published var showsSample = false { didSet { showsSample ? startSample() : stopSample() } }
+    var merger: PositionMerging = BestViewMerger()
+    private var latest: [Int: PositionFrame] = [:]
+    private var timer: Timer?
+
+    func receive(_ new: PositionFrame) {
+        guard !showsSample, new.version == 1 else { return }
+        latest[new.source] = new
+        refresh()
+    }
+
+    /// Drops anything older than a second, so a lost camera doesn't leave people frozen on the pitch.
+    func refresh() {
+        guard !showsSample else { return }
+        let now = localNow()
+        latest = latest.filter { abs(now - $0.value.time) < 1 }
+        frame = merger.merge(Array(latest.values), at: now)
+    }
+
+    private func startSample() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.frame = SamplePositions.frame(at: localNow()) }
+        }
+    }
+    private func stopSample() { timer?.invalidate(); timer = nil; frame = nil }
+}
+
+/// Ten made-up players and a ball.
+enum SamplePositions {
+    static func frame(at t: Double) -> PositionFrame {
+        let homes: [(Double, Double)] = [(2, 10), (11, 5), (11, 15), (18, 7), (17, 13),
+                                         (38, 10), (29, 5), (29, 15), (22, 13), (23, 6)]
+        let sway = sin(t * 0.25) * 6
+        let people = homes.enumerated().map { i, h -> PositionFrame.Person in
+            let k = Double(i), keeper = i == 0 || i == 5
+            return .init(id: i + 1,
+                         x: min(39.5, max(0.5, h.0 + (keeper ? 0 : sway) + sin(t * 0.6 + k * 1.7) * (keeper ? 0.6 : 2.5))),
+                         y: min(19.5, max(0.5, h.1 + cos(t * 0.5 + k * 2.3) * (keeper ? 1.4 : 2.4))),
+                         team: i < 5 ? "A" : "B")
+        }
+        return .init(time: t, people: people,
+                     ball: .init(x: 20 + sin(t * 0.45) * 16, y: 10 + sin(t * 0.8) * 7))
+    }
+}

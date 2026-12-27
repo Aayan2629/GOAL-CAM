@@ -1,0 +1,52 @@
+name: GoalCam
+options:
+  bundleIdPrefix: app.aayan
+  deploymentTarget: { iOS: "17.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: 3JXNBDML76
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  GoalCam:
+    type: application
+    platform: iOS
+    sources: [GoalCam]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.aayan.goalcam
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: GoalCam/Info.plist
+      properties:
+        CFBundleDisplayName: GOAL-CAM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: "" }
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSBonjourServices: ["_goalcam._tcp"]
+        NSLocalNetworkUsageDescription: GOAL-CAM connects directly to the other phones filming your match.
+        NSCameraUsageDescription: GOAL-CAM films your match so it can make goal clips.
+        NSMicrophoneUsageDescription: GOAL-CAM records match sound for your goal clips.
+        NSPhotoLibraryAddUsageDescription: GOAL-CAM saves clips and highlights to your photos when you ask it to.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+  GoalCamTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [GoalCamTests]
+    dependencies: [{ target: GoalCam }]
+    settings:
+      base: { GENERATE_INFOPLIST_FILE: YES }
+schemes:
+  GoalCam:
+    build: { targets: { GoalCam: all, GoalCamTests: [test] } }
+    test: { targets: [GoalCamTests] }

@@ -60,3 +60,11 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Made by XcodeGen
+*.xcodeproj
+GoalCam/Info.plist
+
+# Match video shows people
+*.mov
+*.mp4

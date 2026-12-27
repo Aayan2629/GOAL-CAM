@@ -62,6 +62,7 @@ struct CameraStatus: Codable, Equatable {
     var recording = false
     var clockReady = false
     var problem: String?
+    var seesGoal: Bool?
 }
 
 /// Everything the phones say to each other. Clips travel separately, as files.

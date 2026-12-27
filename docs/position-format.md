@@ -17,25 +17,27 @@ The main phone is walked round the pitch and measures it with ARKit.
 | Field | Meaning |
 |---|---|
 | `length`, `width` | Measured size. 40 by 20 if nobody scanned |
-| `goalWidth` | 3 m |
+| `goalWidth`, `goalHeight` | 3 m, 2 m |
 | `scanned` | False when the size is only the default |
 | `cameras[spot]` | Measured `x`, `y` and `height` of each camera, when marked |
 
-The scan can't tell which way a camera points. So on each camera phone someone also drags four markers onto known floor points. That gives four `PitchPoint` values, each pairing a place in the picture (`u`, `v`, 0 to 1 from the top left, upright) with a place on the pitch (`x`, `y`). Four are enough for a homography from picture to floor.
+The scan can't tell which way a camera points. So on each camera phone someone also drags markers onto known points. Each gives a `PitchPoint`, pairing a place in the picture (`u`, `v`, 0 to 1 from the top left, upright) with a place on the pitch (`x`, `y`, and height `z`). Spots 1 and 2 mark six: both post bases, both crossbar ends and both ends of the halfway line. The sideline spots mark four floor points. `PitchMap.landmarks(_:)` lists them in order.
 
 ## What a tracker does: `MatchTracker`
 
 One runs on each camera phone.
 
 ```swift
-init(spot: Int, pitch: PitchMap, points: [PitchPoint])   // points is empty if nobody set them
+init(spot: Int, pitch: PitchMap, points: [PitchPoint], fieldOfView: Double?)   // points is empty if nobody set them
 func process(_ picture: CVPixelBuffer, upsideDown: Bool, time: Double) -> TrackerOutput
 ```
 
-- Pictures are 1920 by 1080, 420v, landscape, up to 10 a second. Frames that arrive while it is busy are skipped.
+- Pictures are 1920 by 1080, 420v, landscape, every frame filmed, 60 a second where the phone can. Frames that arrive while it is busy are skipped, so return quickly. `fieldOfView` is in degrees across the picture. Stabilisation is off, and focus and white balance are locked while filming. Exposure is not, because daylight changes over a match.
 - `time` is seconds on that phone's own clock. Put the same clock in what you return. The app converts it to the main phone's clock.
 - `positions` is a `PositionFrame` with `source` set to the spot. Person ids need to stay the same only within one camera.
 - `goal` is a `GoalEvent`, sent once per goal. The app ignores a second one for the same end within 8 seconds.
+
+- `seesGoal` is false when a camera at spot 1 or 2 can't see enough of the goal. The app shows a warning.
 
 ## On the main phone: `PositionMerging`
 

@@ -45,6 +45,7 @@ struct PitchMap: Codable, Equatable {
     var length = 40.0
     var width = 20.0
     var goalWidth = 3.0
+    var goalHeight = 2.0
     var scanned = false
     /// Measured camera places, by spot.
     var cameras: [Int: Camera] = [:]
@@ -62,22 +63,35 @@ struct PitchMap: Codable, Equatable {
         }
     }
 
-    /// Four floor points this camera should be able to see. No three are in a line.
-    func landmarks(_ spot: Int) -> [(name: String, x: Double, y: Double)] {
-        let l = length, w = width, half = l / 2, post = goalWidth / 2
+    struct Landmark { var name: String; var x: Double; var y: Double; var z = 0.0 }
+
+    /// Points this camera should be able to see. Behind a goal it's the goal frame plus the halfway line;
+    /// on a sideline it's four floor points, no three in a line.
+    func landmarks(_ spot: Int) -> [Landmark] {
+        let l = length, w = width, half = l / 2, post = goalWidth / 2, top = goalHeight
+        /// `side` is which way the camera's left points across the pitch.
+        func behind(_ x: Double, _ side: Double) -> [Landmark] {
+            [.init(name: "Left post, at the floor", x: x, y: w / 2 + side * post),
+             .init(name: "Left post, at the crossbar", x: x, y: w / 2 + side * post, z: top),
+             .init(name: "Right post, at the crossbar", x: x, y: w / 2 - side * post, z: top),
+             .init(name: "Right post, at the floor", x: x, y: w / 2 - side * post),
+             .init(name: "Halfway line, left end", x: half, y: side < 0 ? 0 : w),
+             .init(name: "Halfway line, right end", x: half, y: side < 0 ? w : 0)]
+        }
+        /// `end` is the nearer goal line and `far` the sideline opposite.
+        func beside(_ end: Double, _ far: Double, _ goal: String) -> [Landmark] {
+            [.init(name: "Far corner by the \(goal) goal", x: end, y: far),
+             .init(name: "Near post of the \(goal) goal, at the floor", x: end, y: w / 2 + (far == 0 ? post : -post)),
+             .init(name: "Centre spot", x: half, y: w / 2),
+             .init(name: "Halfway line, far end", x: half, y: far)]
+        }
         switch spot {
-        case 1: return [("Halfway line, left end", half, 0), ("Halfway line, right end", half, w),
-                        ("Far right corner", l, w), ("Far left corner", l, 0)]
-        case 2: return [("Halfway line, left end", half, w), ("Halfway line, right end", half, 0),
-                        ("Far right corner", 0, 0), ("Far left corner", 0, w)]
-        case 3: return [("Far corner, goal A", 0, w), ("Near post, goal A", 0, w / 2 - post),
-                        ("Centre spot", half, w / 2), ("Halfway line, far end", half, w)]
-        case 5: return [("Far corner, goal B", l, w), ("Near post, goal B", l, w / 2 - post),
-                        ("Centre spot", half, w / 2), ("Halfway line, far end", half, w)]
-        case 4: return [("Far corner, goal B", l, 0), ("Near post, goal B", l, w / 2 + post),
-                        ("Centre spot", half, w / 2), ("Halfway line, far end", half, 0)]
-        default: return [("Far corner, goal A", 0, 0), ("Near post, goal A", 0, w / 2 + post),
-                         ("Centre spot", half, w / 2), ("Halfway line, far end", half, 0)]
+        case 1: return behind(0, -1)
+        case 2: return behind(l, 1)
+        case 3: return beside(0, w, "left")
+        case 4: return beside(l, 0, "right")
+        case 5: return beside(l, w, "right")
+        default: return beside(0, 0, "left")
         }
     }
 }
@@ -91,7 +105,7 @@ struct GoalEvent: Codable, Equatable {
     var confidence: Double
 }
 
-/// One floor point matched between the camera picture and the pitch.
+/// One point matched between the camera picture and the pitch.
 struct PitchPoint: Codable, Equatable {
     /// 0 to 1 across the upright picture, from its top left.
     var u: Double
@@ -99,11 +113,15 @@ struct PitchPoint: Codable, Equatable {
     /// Metres on the pitch.
     var x: Double
     var y: Double
+    /// Metres above the floor.
+    var z = 0.0
 }
 
 struct TrackerOutput {
     var positions: PositionFrame?
     var goal: GoalEvent?
+    /// False when a camera behind a goal can't see enough of it to spot goals.
+    var seesGoal: Bool?
 }
 
 /// Runs on each camera phone. Called one frame at a time on a background queue;

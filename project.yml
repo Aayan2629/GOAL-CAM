@@ -25,15 +25,15 @@ targets:
         CFBundleDisplayName: GOAL-CAM
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UILaunchScreen: { UIColorName: "" }
-        UIUserInterfaceStyle: Dark
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Light
+        UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSBonjourServices: ["_goalcam._tcp"]
         NSLocalNetworkUsageDescription: GOAL-CAM connects directly to the other phones filming your match.
-        NSCameraUsageDescription: GOAL-CAM films your match so it can make goal clips.
+        NSCameraUsageDescription: GOAL-CAM films your match to make goal clips, and measures the pitch when you scan it.
         NSMicrophoneUsageDescription: GOAL-CAM records match sound for your goal clips.
         NSPhotoLibraryAddUsageDescription: GOAL-CAM saves clips and highlights to your photos when you ask it to.
         UIFileSharingEnabled: true

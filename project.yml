@@ -13,7 +13,9 @@ targets:
   GoalCam:
     type: application
     platform: iOS
-    sources: [GoalCam]
+    sources:
+      - GoalCam
+      - { path: PRIVACY.md, buildPhase: resources }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.aayan.goalcam

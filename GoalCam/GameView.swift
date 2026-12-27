@@ -191,11 +191,8 @@ struct GoalsView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
-            MatchList(match: host.match, folder: host.folder) { host.wantAllAngles($0.id) }
+            MatchList(match: host.match, folder: host.folder, automatic: Tracking.available && !host.isPractice ? $host.automaticGoals : nil) { host.wantAllAngles($0.id) }
                 .toolbar {
-                    if Tracking.available {
-                        ToolbarItem(placement: .topBarLeading) { Toggle("Spot goals automatically", isOn: $host.automaticGoals).toggleStyle(.switch) }
-                    }
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
         }
@@ -206,6 +203,7 @@ struct GoalsView: View {
 struct MatchList: View {
     var match: Match
     var folder: URL
+    var automatic: Binding<Bool>?
     var moreAngles: ((Goal) -> Void)?
     @State private var playing: Playing?
     @State private var reel: URL?
@@ -216,6 +214,9 @@ struct MatchList: View {
 
     var body: some View {
         List {
+            if let automatic, match.phase == .playing {
+                Section { Toggle("Spot goals automatically", isOn: automatic).tint(.person) } footer: { Text("It can miss some goals. Use plus and minus to fix the score.") }
+            }
             if match.phase == .finished, match.goals.contains(where: { !$0.clips.isEmpty }) {
                 Section {
                     if let reel {

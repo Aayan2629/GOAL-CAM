@@ -54,8 +54,8 @@ struct Pill: View {
 
 struct HomeView: View {
     enum Screen: Identifiable {
-        case game(GameHost), camera(CameraNode), library
-        var id: Int { switch self { case .game: 0; case .camera: 1; case .library: 2 } }
+        case game(GameHost), camera(CameraNode), library, privacy
+        var id: Int { switch self { case .game: 0; case .camera: 1; case .library: 2; case .privacy: 3 } }
     }
     @State private var screen: Screen?
     @State private var unfinished: Match?
@@ -84,6 +84,7 @@ struct HomeView: View {
                     Button { screen = .game(GameHost(practice: true)) } label: { Pill(title: "Practice game", icon: "figure.indoor.soccer") }
                     Spacer()
                     Text("Keep Wi-Fi on. No network needed.").font(.footnote).foregroundStyle(.secondary)
+                    Button { screen = .privacy } label: { Text("Privacy").font(.footnote.weight(.semibold)).frame(minWidth: 44, minHeight: 44) }
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 16)
@@ -95,6 +96,7 @@ struct HomeView: View {
                 case .game(let host): GameView(host: host)
                 case .camera(let node): CameraView(node: node)
                 case .library: LibraryView()
+                case .privacy: PrivacyView()
                 }
             }
             .tint(.primary).preferredColorScheme(.light)

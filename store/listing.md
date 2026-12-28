@@ -68,13 +68,43 @@ The app is already marked as not using non-exempt encryption, so App Store Conne
 
 ## Notes for App Review
 
-No sign-in is needed.
+No sign-in is needed. There are no accounts, purchases, subscriptions or ads.
 
-To see the whole app on one iPhone, tap Practice game, then Start game. Wait about 40 seconds and tap a green plus to add a goal. Tap End game and confirm. The clips appear in the list, and Make highlights joins them. The practice players, ball and video are drawn by the app.
+PURPOSE AND AUDIENCE
+GOAL-CAM is for people who play casual futsal, and their friends and families. It is hard to film a match and play in it, and one camera misses a lot. GOAL-CAM uses two to six iPhones as cameras and one as the main phone. The main phone keeps the score and collects a clip of each goal from different angles, including the 30 seconds before it.
 
-A real match needs at least three iPhones with Wi-Fi switched on, not joined to a network. On one, tap New game. On two others, tap Connect and allow camera, microphone and local network. Then tap Start game on the first phone.
+HOW TO SEE THE APP ON ONE IPHONE
+1. Tap Practice game, then Start game.
+2. Wait about 40 seconds and tap a green plus to add a goal.
+3. Tap End game and confirm.
+4. The clips appear in the list. Tap one to play it.
+5. Tap Make highlights to join the clips, then watch or share the video.
+The players, ball and video in a practice game are drawn by the app. No sample files are needed.
 
-Local network is used only to connect phones that are near each other. Camera phones show a red Filming label while they record. Player and ball detection runs on the device and doesn't identify anyone.
+HOW TO FILM A REAL MATCH
+This needs at least three iPhones with Wi-Fi switched on. They don't need to join a network.
+1. On the main phone, tap New game.
+2. On two or more other phones, tap Connect and allow camera, microphone and local network.
+3. On the main phone, tap Start game. Tap plus or minus to fix the score.
+4. Tap End game to collect the clips.
+
+EXTERNAL SERVICES
+None. The app has no server, sign-in service, payment processor, data provider or online AI service. It uses Apple's own frameworks on the device, including AVFoundation for filming, Vision for finding people, and Network for the direct link between phones. It doesn't recognise faces or identify anyone.
+
+USER CONTENT
+Videos stay on the phones in the game. There is no public posting, feed or chat. People can save or share their own clips with the iOS share sheet.
+
+REGIONS
+The app works the same way everywhere. Version 1.0 is offered in Australia only.
+
+REGULATED INDUSTRY OR PROTECTED MATERIAL
+None. The app isn't in a regulated industry and includes no protected third-party material.
+
+IN-APP PURCHASE
+None. The app is free.
+
+PERMISSIONS
+Camera and microphone are used to film the match, and the camera is used to scan the pitch. Local network is used only to connect phones that are near each other. Photos access is used only to save a clip when asked. Camera phones show a red Filming label while they record.
 
 ## Screenshots
 
